@@ -4,32 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
 
 public class ExampleMod implements ClientModInitializer {
     public enum Bind {
@@ -70,23 +52,23 @@ public class ExampleMod implements ClientModInitializer {
     public static boolean panicHidden;
     private static boolean savedAirHelper;
     private static boolean savedTriggerBot;
-    private static int airCooldown;
-    private static int triggerCooldown;
-    private static int sprintBlockTicks;
-    private static int actionPauseTicks;
-    private static int rotAttackDelayTicks;
-    private static boolean hitThisFall;
-    private static boolean triggerHitThisFall;
+    public static int airCooldown;
+    public static int triggerCooldown;
+    public static int sprintBlockTicks;
+    public static int actionPauseTicks;
+    public static int rotAttackDelayTicks;
+    public static boolean hitThisFall;
+    public static boolean triggerHitThisFall;
     public static boolean pearlReturnSlot = true;
     public static boolean hudEnabled = true;
-    private static final double AIR_RANGE = 3.25;
-    private static final double TRIGGER_RANGE = 3.2;
-    private static final float MAX_STEP_YAW = 12.0F;
-    private static final float MAX_STEP_PITCH = 8.0F;
+    public static final double AIR_RANGE = 3.25;
+    public static final double TRIGGER_RANGE = 3.2;
+    public static final float MAX_STEP_YAW = 12.0F;
+    public static final float MAX_STEP_PITCH = 8.0F;
 
     @Override
     public void onInitializeClient() {
-        loadConfig();
+        ModConfig.loadConfig();
 
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.silenthud.open_menu", InputConstants.Type.KEYSYM,
@@ -110,7 +92,6 @@ public class ExampleMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (actionPauseTicks > 0) actionPauseTicks--;
             if (rotAttackDelayTicks > 0) rotAttackDelayTicks--;
-
             if (sprintBlockTicks > 0) {
                 sprintBlockTicks--;
                 if (client.player != null) client.player.setSprinting(false);
@@ -132,8 +113,8 @@ public class ExampleMod implements ClientModInitializer {
                     savedTriggerBot = triggerBotEnabled;
                     airHelperEnabled = false;
                     triggerBotEnabled = false;
-                    resetAirHelper();
-                    resetTriggerBot();
+                    ModActions.resetAirHelper();
+                    ModActions.resetTriggerBot();
                     action(client, "Мод скрыт (PgUp — вернуть)");
                 } else {
                     airHelperEnabled = savedAirHelper;
@@ -145,33 +126,47 @@ public class ExampleMod implements ClientModInitializer {
 
             if (pressed(client, Bind.AIR_HELPER)) {
                 airHelperEnabled = !airHelperEnabled;
-                resetAirHelper();
-                saveConfig();
+                ModActions.resetAirHelper();
+                ModConfig.saveConfig();
                 action(client, "Air Helper: " + (airHelperEnabled ? "ON" : "OFF") + " [" + VisualUi.airModeName() + "]");
             }
             if (pressed(client, Bind.TRIGGER_BOT)) {
                 triggerBotEnabled = !triggerBotEnabled;
-                resetTriggerBot();
-                saveConfig();
+                ModActions.resetTriggerBot();
+                ModConfig.saveConfig();
                 action(client, "TriggerBot: " + (triggerBotEnabled ? "ON" : "OFF") + " [" + VisualUi.triggerModeName() + "]");
             }
-            if (pressed(client, Bind.AUTO_SWAP)) { actionPauseTicks = 4; autoSwap(client); }
-            if (pressed(client, Bind.PEARL)) { actionPauseTicks = 5; usePearlFromInventory(client); }
-            if (pressed(client, Bind.TRAP)) { actionPauseTicks = 3; useFunTimeItem(client, "трап", "trap", "огнебор"); }
-            if (pressed(client, Bind.DESOR)) { actionPauseTicks = 3; useFunTimeItem(client, "дез", "дезориент", "disorient"); }
-            if (pressed(client, Bind.PLAST)) { actionPauseTicks = 3; useFunTimeItem(client, "берест", "чарк", "berest", "charka"); }
-            if (pressed(client, Bind.EXTRA)) { actionPauseTicks = 3; useFunTimeItem(client, "аура", "пыль", "стан", "взрыв"); }
+            if (pressed(client, Bind.AUTO_SWAP)) { actionPauseTicks = 4; ModActions.autoSwap(client); }
+            if (pressed(client, Bind.PEARL)) { actionPauseTicks = 5; ModActions.usePearlFromInventory(client); }
+            if (pressed(client, Bind.TRAP)) { actionPauseTicks = 3; ModActions.useFunTimeItem(client, "трап", "trap", "огнебор"); }
+            if (pressed(client, Bind.DESOR)) { actionPauseTicks = 3; ModActions.useFunTimeItem(client, "дез", "дезориент", "disorient"); }
+            if (pressed(client, Bind.PLAST)) { actionPauseTicks = 3; ModActions.useFunTimeItem(client, "берест", "чарк", "berest", "charka"); }
+            if (pressed(client, Bind.EXTRA)) { actionPauseTicks = 3; ModActions.useFunTimeItem(client, "аура", "пыль", "стан", "взрыв"); }
 
             if (client.player == null || client.level == null) {
-                resetAirHelper();
-                resetTriggerBot();
+                ModActions.resetAirHelper();
+                ModActions.resetTriggerBot();
                 return;
             }
 
             boolean lockFeedsTrigger = airHelperEnabled && airMode == AirMode.LOCK_HIT;
-            if (airHelperEnabled) tickAirHelper(client, client.player, lockFeedsTrigger);
-            else resetAirHelper();
-            if (triggerBotEnabled || lockFeedsTrigger) tickTriggerBot(client, client.player);
-            else resetTriggerBot();
+            if (airHelperEnabled) ModActions.tickAirHelper(client, client.player, lockFeedsTrigger);
+            else ModActions.resetAirHelper();
+            if (triggerBotEnabled || lockFeedsTrigger) ModActions.tickTriggerBot(client, client.player);
+            else ModActions.resetTriggerBot();
         });
     }
+
+    private static boolean pressed(Minecraft client, Bind bind) {
+        KeyMapping key = bind.mapping;
+        boolean down = key != null && key.isDown();
+        boolean result = down && !bind.wasDown;
+        bind.wasDown = down;
+        if (key != null) while (key.consumeClick()) { }
+        return result;
+    }
+
+    public static void action(Minecraft client, String message) {
+        if (client.player != null) client.player.displayClientMessage(Component.literal(message), true);
+    }
+}
