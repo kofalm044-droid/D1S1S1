@@ -4,18 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -39,7 +32,7 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class ExampleMod implements ClientModInitializer {
-    private enum Bind {
+    public enum Bind {
         PANIC("Panic hide / restore", GLFW.GLFW_KEY_PAGE_UP),
         AIR_HELPER("Air Helper toggle", GLFW.GLFW_KEY_H),
         TRIGGER_BOT("TriggerBot toggle", GLFW.GLFW_KEY_V),
@@ -51,9 +44,9 @@ public class ExampleMod implements ClientModInitializer {
         EXTRA("FunTime: Extra item", GLFW.GLFW_KEY_B),
         VISUAL_MENU("Visual Menu", GLFW.GLFW_KEY_F6);
 
-        final String description;
-        final int defaultKey;
-        KeyMapping mapping;
+        public final String description;
+        public final int defaultKey;
+        public KeyMapping mapping;
         boolean wasDown;
 
         Bind(String description, int defaultKey) {
@@ -62,19 +55,19 @@ public class ExampleMod implements ClientModInitializer {
         }
     }
 
-    private enum SwapMode { TALISMAN_TO_SPHERE, TALISMAN_TO_TALISMAN, SPHERE_TO_SPHERE }
-    private enum AirMode { MATRIX, SNAP, MATRIX_SNAP, LOCK_HIT }
-    private enum TriggerMode { CRITS_ONLY, SMART_CRITS, ANY_READY }
+    public enum SwapMode { TALISMAN_TO_SPHERE, TALISMAN_TO_TALISMAN, SPHERE_TO_SPHERE }
+    public enum AirMode { MATRIX, SNAP, MATRIX_SNAP, LOCK_HIT }
+    public enum TriggerMode { CRITS_ONLY, SMART_CRITS, ANY_READY }
 
     private static final Map<Bind, KeyMapping> KEYS = new EnumMap<>(Bind.class);
     private static KeyMapping menuKey;
     private static KeyMapping menuKeyAlt;
-    private static SwapMode swapMode = SwapMode.TALISMAN_TO_SPHERE;
-    private static AirMode airMode = AirMode.MATRIX;
-    private static TriggerMode triggerMode = TriggerMode.CRITS_ONLY;
-    private static boolean airHelperEnabled;
-    private static boolean triggerBotEnabled;
-    private static boolean panicHidden;
+    public static SwapMode swapMode = SwapMode.TALISMAN_TO_SPHERE;
+    public static AirMode airMode = AirMode.MATRIX;
+    public static TriggerMode triggerMode = TriggerMode.CRITS_ONLY;
+    public static boolean airHelperEnabled;
+    public static boolean triggerBotEnabled;
+    public static boolean panicHidden;
     private static boolean savedAirHelper;
     private static boolean savedTriggerBot;
     private static int airCooldown;
@@ -84,8 +77,8 @@ public class ExampleMod implements ClientModInitializer {
     private static int rotAttackDelayTicks;
     private static boolean hitThisFall;
     private static boolean triggerHitThisFall;
-    private static boolean pearlReturnSlot = true;
-    private static boolean hudEnabled = true;
+    public static boolean pearlReturnSlot = true;
+    public static boolean hudEnabled = true;
     private static final double AIR_RANGE = 3.25;
     private static final double TRIGGER_RANGE = 3.2;
     private static final float MAX_STEP_YAW = 12.0F;
@@ -112,11 +105,7 @@ public class ExampleMod implements ClientModInitializer {
             KEYS.put(bind, key);
         }
 
-        HudElementRegistry.attachElementBefore(
-                VanillaHudElements.CHAT,
-                ResourceLocation.fromNamespaceAndPath("modid", "hud"),
-                (graphics, tickCounter) -> renderHud(graphics)
-        );
+        VisualUi.registerHud();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (actionPauseTicks > 0) actionPauseTicks--;
@@ -129,11 +118,11 @@ public class ExampleMod implements ClientModInitializer {
 
             boolean openMenu = (menuKey != null && menuKey.consumeClick())
                     || (menuKeyAlt != null && menuKeyAlt.consumeClick());
-            if (openMenu && client.screen == null) client.setScreen(new BindScreen());
-            if (client.screen instanceof BindScreen || client.screen instanceof VisualMenuScreen) return;
+            if (openMenu && client.screen == null) client.setScreen(new VisualUi.BindScreen());
+            if (client.screen instanceof VisualUi.BindScreen || client.screen instanceof VisualUi.VisualMenuScreen) return;
 
             if (pressed(client, Bind.VISUAL_MENU) && client.screen == null) {
-                client.setScreen(new VisualMenuScreen());
+                client.setScreen(new VisualUi.VisualMenuScreen());
             }
 
             if (pressed(client, Bind.PANIC)) {
@@ -158,13 +147,13 @@ public class ExampleMod implements ClientModInitializer {
                 airHelperEnabled = !airHelperEnabled;
                 resetAirHelper();
                 saveConfig();
-                action(client, "Air Helper: " + (airHelperEnabled ? "ON" : "OFF") + " [" + BindScreen.airModeName() + "]");
+                action(client, "Air Helper: " + (airHelperEnabled ? "ON" : "OFF") + " [" + VisualUi.airModeName() + "]");
             }
             if (pressed(client, Bind.TRIGGER_BOT)) {
                 triggerBotEnabled = !triggerBotEnabled;
                 resetTriggerBot();
                 saveConfig();
-                action(client, "TriggerBot: " + (triggerBotEnabled ? "ON" : "OFF") + " [" + BindScreen.triggerModeName() + "]");
+                action(client, "TriggerBot: " + (triggerBotEnabled ? "ON" : "OFF") + " [" + VisualUi.triggerModeName() + "]");
             }
             if (pressed(client, Bind.AUTO_SWAP)) { actionPauseTicks = 4; autoSwap(client); }
             if (pressed(client, Bind.PEARL)) { actionPauseTicks = 5; usePearlFromInventory(client); }
@@ -185,19 +174,6 @@ public class ExampleMod implements ClientModInitializer {
             if (triggerBotEnabled || lockFeedsTrigger) tickTriggerBot(client, client.player);
             else resetTriggerBot();
         });
-    }
-
-    private static void renderHud(GuiGraphics graphics) {
-        if (!hudEnabled) return;
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui) return;
-        int x = 4, y = 4, pink = 0xFFFF69B4;
-        graphics.drawString(client.font, "Visual Client", x, y, pink, true);
-        y += 12;
-        var pos = client.player.blockPosition();
-        graphics.drawString(client.font, String.format("XYZ: %d %d %d", pos.getX(), pos.getY(), pos.getZ()), x, y, 0xFFFFFFFF, true);
-        y += 12;
-        graphics.drawString(client.font, "FPS: " + client.getFps(), x, y, 0xFFFFFFFF, true);
     }
 
     private static boolean pressed(Minecraft client, Bind bind) {
@@ -452,7 +428,7 @@ public class ExampleMod implements ClientModInitializer {
         return FabricLoader.getInstance().getConfigDir().resolve("silenthud.json");
     }
 
-    private static void loadConfig() {
+    public static void loadConfig() {
         try {
             Path path = configPath();
             if (!Files.exists(path)) return;
@@ -467,7 +443,7 @@ public class ExampleMod implements ClientModInitializer {
         } catch (Exception ignored) { }
     }
 
-    private static void saveConfig() {
+    public static void saveConfig() {
         try {
             Path path = configPath();
             Files.createDirectories(path.getParent());
@@ -504,132 +480,4 @@ public class ExampleMod implements ClientModInitializer {
         if (rest.startsWith("false")) return false;
         return fallback;
     }
-
-    private static final class VisualMenuScreen extends Screen {
-        private VisualMenuScreen() { super(Component.literal("Visual Menu")); }
-
-        @Override
-        protected void init() {
-            int panelWidth = 260, panelHeight = 160;
-            int left = (this.width - panelWidth) / 2;
-            int top = (this.height - panelHeight) / 2;
-            addRenderableWidget(Button.builder(
-                    Component.literal("HUD: " + (hudEnabled ? "ON" : "OFF")), button -> {
-                        hudEnabled = !hudEnabled;
-                        saveConfig();
-                        button.setMessage(Component.literal("HUD: " + (hudEnabled ? "ON" : "OFF")));
-                    }).bounds(left + 20, top + 70, panelWidth - 40, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Закрыть"), button -> onClose())
-                    .bounds(left + panelWidth - 102, top + panelHeight - 29, 90, 20).build());
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            this.renderBackground(graphics, mouseX, mouseY, partialTick);
-            int panelWidth = 260, panelHeight = 160;
-            int left = (this.width - panelWidth) / 2;
-            int top = (this.height - panelHeight) / 2;
-            graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xE0181818);
-            graphics.fill(left, top, left + panelWidth, top + 2, 0xFFFF69B4);
-            graphics.drawCenteredString(this.font, "VISUAL MENU", this.width / 2, top + 12, 0xFFFF69B4);
-            graphics.drawCenteredString(this.font, "Celestial-style glass UI", this.width / 2, top + 28, 0xFFB8B8B8);
-            super.render(graphics, mouseX, mouseY, partialTick);
-        }
-
-        @Override
-        public boolean keyPressed(KeyEvent event) {
-            if (event.key() == GLFW.GLFW_KEY_F6 || event.key() == GLFW.GLFW_KEY_ESCAPE) {
-                onClose(); return true;
-            }
-            return super.keyPressed(event);
-        }
-
-        @Override public void onClose() { Minecraft.getInstance().setScreen(null); }
-        @Override public boolean isPauseScreen() { return false; }
-    }
-
-    private static final class BindScreen extends Screen {
-        private Bind waitingFor;
-        private final Map<Bind, Button> bindButtons = new EnumMap<>(Bind.class);
-        private BindScreen() { super(Component.literal("Бинды")); }
-
-        @Override
-        protected void init() {
-            bindButtons.clear();
-            int panelWidth = 310, rowHeight = 25;
-            int panelHeight = 183 + Bind.values().length * rowHeight + 34;
-            int left = (this.width - panelWidth) / 2;
-            int top = (this.height - panelHeight) / 2;
-
-            addRenderableWidget(Button.builder(
-                    Component.literal("Air Helper: " + (airHelperEnabled ? "ON" : "OFF")), button -> {
-                        airHelperEnabled = !airHelperEnabled;
-                        resetAirHelper(); saveConfig();
-                        button.setMessage(Component.literal("Air Helper: " + (airHelperEnabled ? "ON" : "OFF")));
-                    }).bounds(left + 12, top + 35, (panelWidth - 30) / 2, 20).build());
-
-            addRenderableWidget(Button.builder(
-                    Component.literal("Pearl Return: " + (pearlReturnSlot ? "ON" : "OFF")), button -> {
-                        pearlReturnSlot = !pearlReturnSlot; saveConfig();
-                        button.setMessage(Component.literal("Pearl Return: " + (pearlReturnSlot ? "ON" : "OFF")));
-                    }).bounds(left + 18 + (panelWidth - 30) / 2, top + 35, (panelWidth - 30) / 2, 20).build());
-
-            addRenderableWidget(Button.builder(
-                    Component.literal("TriggerBot: " + (triggerBotEnabled ? "ON" : "OFF")), button -> {
-                        triggerBotEnabled = !triggerBotEnabled;
-                        resetTriggerBot(); saveConfig();
-                        button.setMessage(Component.literal("TriggerBot: " + (triggerBotEnabled ? "ON" : "OFF")));
-                    }).bounds(left + 12, top + 60, panelWidth - 24, 20).build());
-
-            addRenderableWidget(Button.builder(
-                    Component.literal("Trigger Mode: " + triggerModeName()), button -> {
-                        triggerMode = TriggerMode.values()[(triggerMode.ordinal() + 1) % TriggerMode.values().length];
-                        resetTriggerBot(); saveConfig();
-                        button.setMessage(Component.literal("Trigger Mode: " + triggerModeName()));
-                    }).bounds(left + 12, top + 85, panelWidth - 24, 20).build());
-
-            addRenderableWidget(Button.builder(
-                    Component.literal(swapModeName()), button -> {
-                        swapMode = SwapMode.values()[(swapMode.ordinal() + 1) % SwapMode.values().length];
-                        saveConfig();
-                        button.setMessage(Component.literal(swapModeName()));
-                    }).bounds(left + 12, top + 110, panelWidth - 24, 20).build());
-
-            addRenderableWidget(Button.builder(
-                    Component.literal("Air Mode: " + airModeName()), button -> {
-                        airMode = AirMode.values()[(airMode.ordinal() + 1) % AirMode.values().length];
-                        saveConfig();
-                        button.setMessage(Component.literal("Air Mode: " + airModeName()));
-                    }).bounds(left + 12, top + 135, panelWidth - 24, 20).build());
-
-            int y = top + 164;
-            for (Bind bind : Bind.values()) {
-                final Bind selected = bind;
-                addRenderableWidget(Button.builder(
-                        Component.literal(bind.description), button -> {
-                            waitingFor = selected; refreshButtons();
-                        }).bounds(left + 12, y, 190, 21).build());
-                Button keyButton = addRenderableWidget(Button.builder(
-                        Component.literal(keyName(bind)), button -> {
-                            waitingFor = selected; refreshButtons();
-                        }).bounds(left + 208, y, 90, 21).build());
-                bindButtons.put(bind, keyButton);
-                y += rowHeight;
-            }
-
-            addRenderableWidget(Button.builder(Component.literal("Закрыть"), button -> onClose())
-                    .bounds(left + panelWidth - 102, top + panelHeight - 29, 90, 20).build());
-            refreshButtons();
-        }
-
-        private void refreshButtons() {
-            for (Bind bind : Bind.values()) {
-                Button button = bindButtons.get(bind);
-                if (button != null) {
-                    button.setMessage(Component.literal(waitingFor == bind ? "Нажми клавишу…" : keyName(bind)));
-                }
-            }
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
+}
