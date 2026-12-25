@@ -632,9 +632,4 @@ public class ExampleMod implements ClientModInitializer {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            this.renderBackground(graphics, mouseX, mouseY, partialTick);
-            int panelWidth = 310;
-            int panelHeight = 183 + Bind.values().length * 25 + 34;
-            int left = (this.width - panelWidth) / 2;
-            int top = (this.height - panelHeight) / 
+        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
